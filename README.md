@@ -5,9 +5,11 @@ autorizar redes, configurar bloqueios e acompanhar consultas e desempenho.
 
 ## Instalação
 
-Em uma VM ou servidor Debian 12 `amd64` com `curl`, acesso à internet e permissão para usar `sudo`, execute o comando abaixo.
+Em uma VM ou servidor Debian 12 com `curl`, acesso à internet e permissão para usar `sudo`, execute o comando abaixo.
 
 ```bash
+sudo apt update
+sudo apt install curl
 curl -fsSL https://github.com/adrianomedina-amssoft/amssoft-dns-control/releases/latest/download/install.sh | sudo bash
 ```
 
