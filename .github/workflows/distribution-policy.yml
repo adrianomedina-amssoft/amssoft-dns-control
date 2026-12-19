@@ -1,0 +1,20 @@
+name: Distribution boundary
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  public-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Validate public inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          diff -u <(printf '%s\n' .gitattributes .github/workflows/distribution-policy.yml .gitignore DISTRIBUTION-POLICY.md LICENSE README.md SECURITY.md install.sh release-public.pem | sort) <(git ls-files | sort)
+          git ls-files -s | awk '$1 != "100644" && $1 != "100755" { exit 1 }'
+          test -x install.sh
+          openssl pkey -pubin -in release-public.pem -pubout | cmp - release-public.pem

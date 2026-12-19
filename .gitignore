@@ -1,0 +1,13 @@
+# Tudo é negado por padrão
+*
+!.gitignore
+!.gitattributes
+!.github/
+!.github/workflows/
+!.github/workflows/distribution-policy.yml
+!DISTRIBUTION-POLICY.md
+!LICENSE
+!README.md
+!SECURITY.md
+!install.sh
+!release-public.pem
