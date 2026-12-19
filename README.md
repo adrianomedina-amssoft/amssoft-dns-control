@@ -10,11 +10,11 @@ Painel para administrar DNS recursivo com Unbound em provedores de internet.
 
 Use a [versão-base 1.0.229](https://github.com/adrianomedina-amssoft/amssoft-dns-control/releases/tag/v1.0.229)
 para instalar o sistema. Obtenha `release-public.pem` por um canal autenticado
-da AMS Soft ou use uma cópia já confiável. Substitua o caminho da chave no
-comando abaixo. Execute em um diretório novo e pare se a verificação falhar.
+da AMS Soft ou use uma cópia já confiável. Substitua `vX.Y.Z` por `v1.0.229`
+e ajuste o caminho da chave. Execute em um diretório novo e pare se a verificação falhar.
 
 ```bash
-tag=v1.0.229
+tag=vX.Y.Z
 base="https://github.com/adrianomedina-amssoft/amssoft-dns-control/releases/download/$tag"
 curl --proto '=https' --proto-redir '=https' -fsSL "$base/install.sh" -o install.sh &&
 curl --proto '=https' --proto-redir '=https' -fsSL "$base/install.sh.sig" -o install.sh.sig &&
@@ -25,9 +25,8 @@ sudo bash ./install.sh --version "$tag"
 ### Atualização de instalações antigas
 
 Para migrar de uma versão anterior à 1.0.229, use a mesma versão-base
-por SSH. Se a chave já
-instalada for confiável, use `/etc/ams-dns-control/release-public.pem` na
-verificação.
+por SSH. Se a chave já instalada for confiável, use
+`/etc/ams-dns-control/release-public.pem` na verificação.
 
 O instalador identifica o sistema existente, verifica a assinatura com a chave
 já instalada e preserva as configurações e o banco, com recuperação automática
