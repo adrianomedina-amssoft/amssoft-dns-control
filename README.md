@@ -12,9 +12,6 @@ sudo apt update
 sudo apt install curl
 curl -fsSL https://github.com/adrianomedina-amssoft/amssoft-dns-control/releases/latest/download/install.sh | sudo bash
 ```
-
-[Como verificar a assinatura antes de instalar](SECURITY.md#verificar-o-instalador)
-
 ## Primeiro acesso
 
 Abra o endereço exibido no terminal, configure o acesso ao painel e informe
@@ -26,4 +23,4 @@ A compra quitada garante uso permanente e inclui 12 meses de suporte e
 atualizações. A renovação é opcional. Sem renovar, você continua usando a
 versão instalada.
 
-Para atualizar, acesse **Configurações → Atualização**.
+Para atualizar, acesse painel web DNS CONTROL, em **Configurações → Atualização**.
