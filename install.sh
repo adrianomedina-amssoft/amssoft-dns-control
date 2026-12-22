@@ -4,7 +4,7 @@ set -euo pipefail
 readonly DISTRIBUTION_REPOSITORY="adrianomedina-amssoft/amssoft-dns-control"
 readonly RELEASES_URL="https://github.com/${DISTRIBUTION_REPOSITORY}/releases"
 readonly RELEASE_PUBLIC_KEY_SHA256="b236b40162364088b2d457cefc56a36835e0632c0c008d9bf7d989410851f430"
-readonly PUBLIC_BOOTSTRAP_VERSION="1.0.229"
+readonly PUBLIC_BOOTSTRAP_VERSION="1.0.232"
 readonly DEFAULT_ADMIN_CIDRS="10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16,2000::/3"
 readonly DEPLOYMENT_CONFIG="/etc/ams-dns-control/deployment.env"
 
@@ -16,7 +16,7 @@ ADMIN_CIDR_EXPLICIT=0
 
 usage() {
     cat <<'EOF'
-Uso: install.sh [--version X.Y.Z] [--admin-cidr CIDR[,CIDR]] [--server-name NOME] [--no-start]
+Uso: install.sh [--version X.Y.Z] [--admin-cidr CIDR[,CIDR]] [--server-name NOME] [--port PORTA (padrão 19203)] [--no-start]
   [--recursive-ips IP[,IP]] [--authoritative-ips IP[,IP] --authoritative-zones ZONA[,ZONA]]
 
 Sem --version, instala a release-base definida na distribuicao, ou a ultima release estavel em distribuicoes sem versao-base. Somente Debian 12 amd64 e suportado.
@@ -138,7 +138,11 @@ migrate_existing_installation() {
     for service in ams-dns-control.service ams-dns-agent.service ams-dns-license-guard.service; do
         systemctl is-active --quiet "$service" || fail "$service indisponivel apos migracao"
     done
-    curl --fail --silent --show-error --insecure https://127.0.0.1/admin/api/v1/health >/dev/null ||
+    local apache=/etc/apache2/conf-available/ams-dns-control.conf url cert
+    url="$(installed_admin_url /etc/default/ams-dns-control "$apache")" || fail "origem HTTPS invalida"
+    cert="$(awk '$1=="SSLCertificateFile" {print $2; exit}' "$apache")"
+    curl --fail --silent --show-error --noproxy '*' --connect-to '::127.0.0.1:' --cacert "$cert" \
+        --max-time 8 "${url}api/v1/health" | jq -e '.status == "ok" and .agent == "ok" and .database == "ok"' >/dev/null ||
         fail "API indisponivel apos migracao"
 }
 
@@ -223,13 +227,28 @@ read_installed_server_name() {
     return 1
 }
 
+read_panel_port() {
+    local port
+    port="$(awk -F= '/^AMS_CONTROL_HTTPS_PORT=/ {if (++n>1 || NF!=2 || !$2) exit 1; p=$2} END {if (n) print p; else print 443}' "$1")" || return 1
+    [[ "$port" =~ ^[1-9][0-9]{0,4}$ && ! "$port" =~ ^(22|53|80|9080|1543[12]|1544[123])$ ]] && (( port <= 65535 )) || return 1
+    printf '%s' "$port"
+}
+
 admin_url_for_server_name() {
-    local server_name="$1"
-    if [[ "$server_name" == *:* ]]; then
-        printf 'https://[%s]/admin/\n' "$server_name"
-    else
-        printf 'https://%s/admin/\n' "$server_name"
-    fi
+    local server_name="$1" port="${2:-443}"
+    [[ "$server_name" != *:* ]] || server_name="[$server_name]"
+    [[ "$port" == 443 ]] || server_name+=":$port"
+    printf 'https://%s/admin/\n' "$server_name"
+}
+
+installed_admin_url() {
+    local defaults="$1" apache="$2" server_name active port
+    server_name="$(read_installed_server_name "$defaults")" || return 1
+    port="$(read_panel_port "$defaults")" || return 1
+    active="$(awk '$1=="ServerName" {print $2; exit}' "$apache")" || return 1
+    [[ "$active" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || return 1
+    if [[ "$active" != localhost || "$server_name" != *:* ]]; then server_name="$active"; fi
+    admin_url_for_server_name "$server_name" "$port"
 }
 
 deployment_config_exists() {
@@ -262,7 +281,7 @@ parse_arguments() {
                 validate_version "$VERSION"
                 shift 2
                 ;;
-            --admin-cidr|--server-name)
+            --admin-cidr|--server-name|--port)
                 [[ $# -ge 2 ]] || fail "$1 exige um valor"
                 BOOTSTRAP_ARGS+=("$1" "$2")
                 [[ "$1" != "--admin-cidr" ]] || ADMIN_CIDR_EXPLICIT=1
@@ -299,6 +318,7 @@ preflight() {
     [[ "$os_id" == "debian" && "$os_version" == "12" && "$architecture" == "amd64" ]] ||
         fail "plataforma nao suportada: esperado Debian 12 amd64"
 
+    if ! command -v ss >/dev/null || ! command -v ip >/dev/null; then fail "instale iproute2 (ip e ss)"; fi
     for command_name in curl openssl sha256sum tar perl systemctl sort; do
         command -v "$command_name" >/dev/null 2>&1 || fail "comando obrigatorio ausente: $command_name"
     done
@@ -320,7 +340,7 @@ main() {
     [[ -n "$VERSION" ]] || VERSION="$(detect_latest_version)"
     validate_version "$VERSION"
 
-    local tag asset_base bundle server_name admin_url
+    local tag asset_base bundle admin_url
     tag="v${VERSION}"
     asset_base="${RELEASES_URL}/download/${tag}"
     bundle="ams-dns-control-${VERSION}-linux-amd64.tar.gz"
@@ -376,9 +396,8 @@ main() {
             "${BOOTSTRAP_ARGS[@]}"
     fi
 
-    server_name="$(read_installed_server_name /etc/default/ams-dns-control)" ||
+    admin_url="$(installed_admin_url /etc/default/ams-dns-control /etc/apache2/conf-available/ams-dns-control.conf)" ||
         fail "a instalacao terminou sem um endereco administrativo valido"
-    admin_url="$(admin_url_for_server_name "$server_name")"
 
     printf '\nAMS DNS Control %s instalado com sucesso.\n' "$VERSION"
     printf 'Acesse %s para concluir a configuracao.\n' "$admin_url"
